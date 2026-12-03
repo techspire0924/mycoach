@@ -6,7 +6,7 @@ import { resolve, dirname } from 'node:path';
 export const domainTables = ['goals', 'tasks', 'habits', 'habit_logs', 'task_completions', 'task_status_events'] as const;
 const migrationDir = resolve('server/migrations');
 export const migrations = readdirSync(migrationDir).filter(f => /^\d+.*\.sql$/.test(f)).sort().map((file, i) => {
-  const sql = readFileSync(resolve(migrationDir, file), 'utf8');
+  const sql = readFileSync(resolve(migrationDir, file), 'utf8').replaceAll('\r\n', '\n');
   return { version: i + 1, sql, checksum: createHash('sha256').update(sql).digest('hex'), sqlxChecksum: createHash('sha384').update(sql).digest() };
 });
 function hasTable(db: Database.Database, name: string): boolean {

@@ -24,6 +24,10 @@ release/
 *.sln
 *.sw?
 
+# Pasted desktop database
+/db/*.db
+/db/*.db-*
+
 # Local web runtime and migration safety copy
 .migration-baseline/
 .data/

@@ -23,6 +23,12 @@ function desktop(version:number) {
   const data=domainSnapshot(db);db.close();return {path,data};
 }
 describe('migration and recovery',()=>{
+  it('hashes desktop migrations the way the Mac app did, with LF line endings',()=>{
+    const raw = readFileSync(resolve('server/migrations','001_initial.sql'),'utf8');
+    const lf = createHash('sha384').update(raw.replaceAll('\r\n','\n')).digest();
+    expect(Buffer.from(migrations[0].sqlxChecksum).equals(lf)).toBe(true);
+    expect(migrations[0].sql.includes('\r')).toBe(false);
+  });
   it.each([0,1,2,3,4,5])('imports version %i without changing its source, and never replays history',async version=>{
     const source=desktop(version),target=resolve(directory,'web.db');
     const hash=()=>createHash('sha256').update(readFileSync(source.path)).digest('hex');const originalHash=hash();

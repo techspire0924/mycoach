@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import type Database from 'better-sqlite3';
 import { ZodError } from 'zod';
-import type { Config } from './config.ts';
+import { originAllowed, type Config } from './config.ts';
 import { tokenHash, verifyPassword } from './auth.ts';
 import * as v from './validation.ts';
 import { instantDateKey, sundayStartInstant, TIME_ZONE, timestampDate } from '../shared/date.ts';
@@ -54,7 +54,8 @@ export async function buildApp(db: Database.Database, config: Config, options: {
     const route = request.routeOptions.url;
     if (!route?.startsWith('/api/')) return;
     reply.header('Cache-Control', 'no-store');
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) && request.headers.origin !== config.origin) throw new HttpError(403, 'Request origin is not allowed.');
+    const host = Array.isArray(request.headers.host) ? request.headers.host[0] : request.headers.host;
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) && !originAllowed(request.headers.origin, config.origin, host)) throw new HttpError(403, 'Request origin is not allowed.');
     if (['/api/auth/login', '/api/auth/session', '/api/health'].includes(route)) return;
     const token = request.cookies.mycoach_session;
     const session = token && db.prepare('SELECT 1 FROM web_sessions WHERE token_hash = ? AND expires_at > ?').get(tokenHash(token), Date.now());

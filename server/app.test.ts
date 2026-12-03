@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { openDatabase } from './database';
 import { hashPassword } from './auth';
 import { buildApp } from './app';
+import { originAllowed } from './config';
 import { instantDateKey } from '../shared/date';
 import type { Snapshot } from '../shared/api';
 const origin = 'https://192.168.1.20:8443';
@@ -29,6 +30,7 @@ describe('owner access', () => {
   it('requires authentication and exact origin, without exposing data',async () => {
     expect((await app.inject('/api/state')).statusCode).toBe(401);
     expect((await request('POST','/api/tasks',{title:'forbidden'},{origin:'https://evil.example'})).statusCode).toBe(403);
+    expect((await request('POST','/api/tasks',{title:'forbidden'},{origin:'http://127.0.0.1:1420'})).statusCode).toBe(403);
     expect((await app.inject({method:'POST',url:'/api/tasks',headers:{cookie},payload:{title:'forbidden'}})).statusCode).toBe(403);
     expect((await request('GET','/api/state')).headers['cache-control']).toBe('no-store');
     for (const url of ['/api/tasks?x=1','/api/performance','/api/goals','/api/weekly']) expect((await app.inject(url)).statusCode).toBe(401);
@@ -43,6 +45,25 @@ describe('owner access', () => {
     const again=await request('POST','/api/auth/login',{password});cookie=String(again.headers['set-cookie']).split(';')[0];
     db.exec('UPDATE web_sessions SET expires_at = 0');
     expect((await request('GET','/api/state')).statusCode).toBe(401);
+  });
+  it('accepts the address the browser opened when it is on this network', async () => {
+    expect(originAllowed('http://192.168.2.115:3001', origin, '192.168.2.115:3001')).toBe(true);
+    expect(originAllowed('http://192.168.2.50:3001', origin, '192.168.2.115:3001')).toBe(false);
+    expect(originAllowed('http://8.8.8.8:3001', origin, '8.8.8.8:3001')).toBe(false);
+    const local = await buildApp(db, { dataDir: directory, origin: 'http://localhost:1420', port: 3001, secureCookies: false }, { serveStatic: false });
+    try {
+      const ok = await local.inject({ method: 'POST', url: '/api/auth/login', payload: { password }, headers: { origin: 'http://192.168.2.115:3001', host: '192.168.2.115:3001' } });
+      expect(ok.statusCode).toBe(200);
+    } finally { await local.close(); }
+  });
+  it('accepts localhost and 127.0.0.1 as the same local development origin', async () => {
+    const local = await buildApp(db, { dataDir: directory, origin: 'http://localhost:1420', port: 3001, secureCookies: false }, { serveStatic: false });
+    try {
+      const ok = await local.inject({ method: 'POST', url: '/api/auth/login', payload: { password }, headers: { origin: 'http://127.0.0.1:1420' } });
+      expect(ok.statusCode).toBe(200);
+      const wrongPort = await local.inject({ method: 'POST', url: '/api/auth/login', payload: { password }, headers: { origin: 'http://127.0.0.1:9999' } });
+      expect(wrongPort.statusCode).toBe(403);
+    } finally { await local.close(); }
   });
   it('rate limits password guessing',async () => {
     for(let i=0;i<4;i++) expect((await request('POST','/api/auth/login',{password:'incorrect-password'})).statusCode).toBe(401);

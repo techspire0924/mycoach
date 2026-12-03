@@ -10,7 +10,7 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
       ...(data !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}),
     });
   } catch {
-    throw new RequestError(method === 'GET' ? 'Cannot reach MyCoach. Check the host Mac and your network.' : 'Connection lost. The save could not be confirmed. Reconnect and check the latest data before retrying.', 0);
+    throw new RequestError(method === 'GET' ? 'Cannot reach MyCoach. Check the host computer and your network.' : 'Connection lost. The save could not be confirmed. Reconnect and check the latest data before retrying.', 0);
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({ message: 'The server could not complete the request.' })) as ApiError;

@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
-import { config } from './config.ts';
+import { config, shareableHost } from './config.ts';
 import { openDatabase, backup } from './database.ts';
 import { buildApp } from './app.ts';
 import { acquireLock } from './lock.ts';
@@ -26,7 +27,16 @@ try {
   await dailyBackup();
   const timer = setInterval(() => void dailyBackup(), 60 * 60 * 1000);
   shutdown = async () => { clearInterval(timer); await app.close(); while (backingUp) await new Promise(r => setTimeout(r, 20)); db.close(); unlock(); };
-  await app.listen({ host: '127.0.0.1', port: settings.port });
+  const bind = process.env.MYCOACH_HOST ?? '0.0.0.0';
+  await app.listen({ host: bind, port: settings.port });
+  const urls = new Set([`http://127.0.0.1:${settings.port}`]);
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      const family = String(entry.family);
+      if ((family === 'IPv4' || family === '4') && shareableHost(entry.address)) urls.add(`http://${entry.address}:${settings.port}`);
+    }
+  }
+  console.log([...urls].join('\n'));
   let stopping = false;
   for (const signal of ['SIGINT','SIGTERM'] as const) process.on(signal, () => {
     if (stopping) return; stopping = true;

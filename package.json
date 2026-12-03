@@ -15,7 +15,6 @@
     "db:import": "node --import tsx server/cli.ts import",
     "db:backup": "node --import tsx server/cli.ts backup",
     "db:restore": "node --import tsx server/cli.ts restore",
-    "host:configure": "node --import tsx server/cli.ts host",
     "release": "npm run build"
   },
   "dependencies": {

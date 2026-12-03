@@ -9,7 +9,6 @@ import { config } from './config.ts';
 import { openDatabase, backup, importDatabase, validateDatabase } from './database.ts';
 import { hashPassword } from './auth.ts';
 import { assertStopped } from './lock.ts';
-import { generateHost } from './hosting.ts';
 async function secret(prompt: string): Promise<string> {
   if (!process.stdin.isTTY) throw new Error('Run setup in an interactive terminal.');
   let muted = false;
@@ -21,11 +20,6 @@ async function secret(prompt: string): Promise<string> {
 async function main() {
   const settings = config(), command = process.argv[2], path = resolve(settings.dataDir,'mycoach.db');
   mkdirSync(settings.dataDir,{recursive:true,mode:0o700});
-  if (command === 'host') {
-    assertStopped(settings.dataDir);
-    const result = generateHost(settings.dataDir, process.argv[3] ?? '', process.argv[4] ?? '/opt/homebrew/bin/caddy');
-    console.log(`Generated host setup in ${result.directory}\nURL: ${result.origin}\nFollow deploy/README.md to install the services and trust the certificate.`); return;
-  }
   if (command === 'setup') {
     assertStopped(settings.dataDir);
     const generated = process.argv.includes('--generate');
@@ -78,6 +72,6 @@ async function main() {
     rmSync(path+'-wal',{force:true}); rmSync(path+'-shm',{force:true}); renameSync(candidate,path); chmodSync(path,0o600);
     console.log('Restored and verified. Sessions were revoked. Start MyCoach again.'); return;
   }
-  throw new Error('Expected setup, import, backup, restore, or host.');
+  throw new Error('Expected setup, import, backup, or restore.');
 }
 main().catch(error => {console.error(error.message);process.exitCode=1;});
